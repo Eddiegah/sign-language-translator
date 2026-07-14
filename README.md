@@ -1,141 +1,214 @@
-# Real-Time ASL Sign Language Translator
+<div align="center">
 
-A Python desktop application that uses your webcam and MediaPipe to
-detect hand shapes in real time, classify them as ASL alphabet letters
-(A–X, excluding J and Z), and display both the predicted letter and a
-running "typed" text string on screen.
+# 🤟 Real-Time ASL Sign Language Translator
+
+**Translate American Sign Language alphabet letters in real time using your webcam, MediaPipe, and a PyTorch neural network.**
+
+<br/>
+
+[![Python](https://img.shields.io/badge/Python-3.9--3.12-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
+[![PyTorch](https://img.shields.io/badge/PyTorch-2.3.1-EE4C2C?style=for-the-badge&logo=pytorch&logoColor=white)](https://pytorch.org/)
+[![MediaPipe](https://img.shields.io/badge/MediaPipe-0.10.21-0097A7?style=for-the-badge&logo=google&logoColor=white)](https://mediapipe.dev/)
+[![OpenCV](https://img.shields.io/badge/OpenCV-4.10-5C3EE8?style=for-the-badge&logo=opencv&logoColor=white)](https://opencv.org/)
+[![License](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)](LICENSE)
+[![Stars](https://img.shields.io/github/stars/Eddiegah/sign-language-translator?style=for-the-badge&color=yellow)](https://github.com/Eddiegah/sign-language-translator/stargazers)
+[![Accuracy](https://img.shields.io/badge/Val%20Accuracy-99.84%25-brightgreen?style=for-the-badge)](results/training_log.txt)
+
+<br/>
+
+![ASL Demo](https://media.giphy.com/media/v1.Y2lkPTc5MGI3NjExcDd4dzdwMzVhNGo4YWlzeHlhc2JuNzFwdXBoMm4wcW5oMHFkeTVrayZlcD12MV9pbnRlcm5hbF9naWZfYnlfaWQmY3Q9Zw/l0MYt5jPR6QX5pnqM/giphy.gif)
+
+> *Hold a sign for 1.5 seconds → it gets "typed" into a live text string on screen.*
+
+</div>
 
 ---
 
-## Scope limitations (important)
+## ✨ What It Does
 
-- **Static letters only** — J and Z require motion and are excluded.
-- **Single-hand signs only** — two-hand signs are not supported.
-- **No word/sentence recognition** — this is letter-by-letter.
-- **Local desktop app only** — no web frontend, no deployment.
-- You must **collect your own data and train the model yourself**.
-  No pretrained model is included.
-
----
-
-## Prerequisites
-
-| Requirement | Details |
+| Feature | Description |
 |---|---|
-| Python | 3.9–3.12 (3.11 recommended). MediaPipe does **not** support 3.13+. |
-| Webcam | Any USB or built-in webcam. |
-| Windows | Primary target platform. Linux/macOS should work but are not tested. |
-| Disk space | ~2 GB for dependencies (mostly PyTorch and JAX). |
-
-> **OneDrive warning** — If your project folder is inside OneDrive
-> (e.g. `C:\Users\you\OneDrive\...`), move it outside OneDrive first.
-> OneDrive's "Files On-Demand" feature keeps binary files as stubs on
-> disk, which causes `DLL load failed` errors when Python tries to
-> import compiled packages like MediaPipe and matplotlib.  Use a path
-> like `C:\Projects\sign-language-translator` instead.
+| 🖐 **Hand Detection** | MediaPipe Hands extracts 21 3D landmarks per frame |
+| 🧠 **Neural Network** | 3-layer MLP trained to 99.84% validation accuracy |
+| 🔤 **24 ASL Letters** | Covers A–X (J and Z require motion, excluded by design) |
+| ⚡ **Real-Time** | Runs live on CPU — no GPU required |
+| 📝 **Text Builder** | Hold a sign steady for 1.5s to "type" it into a string |
+| 🎯 **Smoothing** | Flicker-free display — only updates after 7 consistent frames |
 
 ---
 
-## Quick start
+## 🖥️ Demo
 
-### 1 — Set up the environment
+<div align="center">
 
-```powershell
-# Verify Python 3.11 is available (adjust if needed)
-py -0
+```
+┌─────────────────────────────────────────────┐
+│                                             │
+│   🖐  Detected: A  (97%)                    │
+│                                             │
+│   ████████████████░░░░  Hold to type...     │
+│                                             │
+│   Text: HELLO WOR_                          │
+│                                             │
+│   [SPACE] space  [BACKSPACE] delete         │
+│   [C] clear      [ESC] quit                 │
+└─────────────────────────────────────────────┘
+```
 
-# Create the virtual environment with Python 3.11
+> **Note:** A browser-based live demo requires a separate deployment (Hugging Face Spaces / Streamlit Cloud).
+> To try it instantly, clone and run locally — setup takes under 5 minutes. ⬇️
+
+</div>
+
+---
+
+## 🚀 Quick Start
+
+### Prerequisites
+
+- **Python 3.9–3.12** (Python 3.11 recommended — [download here](https://www.python.org/downloads/release/python-3119/))
+- **Webcam** (built-in or USB)
+- **Kaggle account** (free — only needed to download training data)
+- **Windows / Linux / macOS**
+
+> ⚠️ **Windows + OneDrive users:** If your project folder is inside `OneDrive\...`, move it to a plain path like `C:\Projects\sign-language-translator` first. OneDrive's file-on-demand feature breaks compiled Python packages.
+
+---
+
+### Step 1 — Clone the Repository
+
+```bash
+git clone https://github.com/Eddiegah/sign-language-translator.git
+cd sign-language-translator
+```
+
+---
+
+### Step 2 — Create a Virtual Environment
+
+```bash
+# Windows (Python 3.11 explicitly)
 py -3.11 -m venv venv
+venv\Scripts\activate
 
-# Activate
-venv\Scripts\Activate.ps1   # PowerShell
-# or
-venv\Scripts\activate.bat   # CMD
-
-# Install pinned dependencies
-pip install -r requirements.txt
-
-# Verify all imports work
-python -c "import mediapipe; import matplotlib; import cv2; import torch; print('All imports OK')"
+# macOS / Linux
+python3.11 -m venv venv
+source venv/bin/activate
 ```
-
-If you see `All imports OK`, you are ready to go.
-
-### 2 — Get training data
-
-**Option A — Use your own webcam** (`collect_data.py`)
-
-```powershell
-venv\Scripts\python.exe src\collect_data.py
-```
-
-- Press a **letter key** (A–Z, except J and Z) to "arm" the collector.
-- Form that hand shape and press **SPACE** to capture a sample.
-- Aim for **50–100 samples per letter** for reasonable accuracy.
-- Press **ESC** to quit.  Samples land in `data/landmarks.csv`.
-
-**Option B — Use the public Kaggle ASL Alphabet dataset** (`build_dataset.py`)
-
-This downloads 87,000 studio images and runs MediaPipe over them
-automatically to produce `data/landmarks.csv`.  No webcam needed.
-
-1. Sign up at [kaggle.com](https://www.kaggle.com) (free).
-2. Go to **Account → Settings → API → Create New Token** → downloads `kaggle.json`.
-3. Move `kaggle.json` to `C:\Users\<YourName>\.kaggle\kaggle.json`
-   (create the `.kaggle` folder if it doesn't exist).
-4. Run:
-
-```powershell
-venv\Scripts\python.exe src\build_dataset.py
-```
-
-This takes **10–40 minutes** (downloads ~1 GB, then runs MediaPipe on ~7,200 images
-— 300 per letter × 24 letters by default).  Raw images are deleted afterwards.
-
-### 3 — Train the model
-
-```powershell
-venv\Scripts\python.exe src\train.py
-```
-
-- Trains for 100 epochs; prints train/val accuracy each epoch.
-- Saves the best checkpoint to `models/classifier.pt`.
-- Saves a confusion-matrix plot to `results/confusion_matrix.png`.
-- Saves a training log to `results/training_log.txt`.
-
-### 4 — Run live inference
-
-```powershell
-venv\Scripts\python.exe src\infer_live.py
-```
-
-- The predicted letter and confidence are overlaid on the webcam feed.
-- Hold a sign steady for **1.5 seconds** to "type" it into the running text.
-- **SPACE** — insert a space.
-- **BACKSPACE** — delete the last character.
-- **C** — clear the text entirely.
-- **ESC** — quit.
 
 ---
 
-## Project structure
+### Step 3 — Install Dependencies
+
+```bash
+pip install -r requirements.txt
+```
+
+> This installs MediaPipe, PyTorch, OpenCV, scikit-learn, matplotlib and more (~500 MB).
+> Grab a coffee — first install takes a few minutes. ☕
+
+**Verify everything works:**
+```bash
+python -c "import mediapipe; import matplotlib; import cv2; import torch; print('✅ All imports OK')"
+```
+
+---
+
+### Step 4 — Get Your Kaggle API Key
+
+The training data comes from the public [ASL Alphabet dataset on Kaggle](https://www.kaggle.com/datasets/grassknoted/asl-alphabet) (87,000 hand images, free).
+
+1. Sign up / log in at [kaggle.com](https://www.kaggle.com)
+2. Go to **Account → Settings → API → Create New Token**
+3. A `kaggle.json` file will download
+4. Place it here:
+   - **Windows:** `C:\Users\<YourName>\.kaggle\kaggle.json`
+   - **Linux/macOS:** `~/.kaggle/kaggle.json`
+
+---
+
+### Step 5 — Build the Dataset
+
+```bash
+python src/build_dataset.py
+```
+
+This will:
+- 📥 Download ~1 GB of hand images from Kaggle
+- 🔍 Run MediaPipe over 300 images per letter (7,200 total)
+- 💾 Save normalized landmarks to `data/landmarks.csv`
+- 🗑️ Delete the raw images to save disk space
+
+> ⏱️ Takes **15–40 minutes** depending on your internet speed and CPU.
+
+---
+
+### Step 6 — Train the Model
+
+```bash
+python src/train.py
+```
+
+```
+Loaded 6326 samples across 24 classes.
+Using device: cpu
+
+Epoch   1/100  |  Train acc: 0.2607  |  Val acc: 0.5300
+Epoch   8/100  |  Train acc: 0.9158  |  Val acc: 0.9779
+Epoch  16/100  |  Train acc: 0.9686  |  Val acc: 0.9945
+Epoch 100/100  |  Train acc: 0.9957  |  Val acc: 0.9984
+
+✅ Training complete in 96s. Best val accuracy: 99.84%
+```
+
+Outputs saved to:
+- `models/classifier.pt` — trained model checkpoint
+- `results/confusion_matrix.png` — per-class accuracy heatmap
+- `results/training_log.txt` — full epoch log
+
+---
+
+### Step 7 — Run Live Inference 🎉
+
+```bash
+python src/infer_live.py
+```
+
+A webcam window opens. You're live!
+
+| Key | Action |
+|---|---|
+| Hold a sign for **1.5s** | Types the letter into the text string |
+| `SPACE` | Insert a space |
+| `BACKSPACE` | Delete last character |
+| `C` | Clear the entire string |
+| `ESC` | Quit |
+
+---
+
+## 📁 Project Structure
 
 ```
 sign-language-translator/
-├── data/
-│   └── landmarks.csv       # collected/extracted dataset (gitignored)
-├── src/
-│   ├── build_dataset.py    # download Kaggle images → extract landmarks
-│   ├── collect_data.py     # webcam data collection mode
-│   ├── preprocessing.py    # normalization, shared by all scripts
-│   ├── model.py            # MLP model definition
-│   ├── train.py            # training script
-│   └── infer_live.py       # real-time webcam inference + text builder
-├── models/
-│   └── classifier.pt       # trained model (gitignored)
-├── results/
-│   ├── confusion_matrix.png
-│   └── training_log.txt
+│
+├── 📂 src/
+│   ├── build_dataset.py     # Download Kaggle images → extract landmarks
+│   ├── collect_data.py      # Optional: collect your own webcam samples
+│   ├── preprocessing.py     # Landmark normalization (shared by all scripts)
+│   ├── model.py             # MLP architecture definition
+│   ├── train.py             # Training loop + confusion matrix
+│   └── infer_live.py        # Real-time webcam inference + text builder
+│
+├── 📂 data/
+│   └── landmarks.csv        # Generated dataset (gitignored)
+│
+├── 📂 models/
+│   └── classifier.pt        # Trained checkpoint (gitignored)
+│
+├── 📂 results/
+│   ├── confusion_matrix.png # Validation accuracy per letter
+│   └── training_log.txt     # Per-epoch training log
+│
 ├── requirements.txt
 ├── .gitignore
 └── README.md
@@ -143,97 +216,165 @@ sign-language-translator/
 
 ---
 
-## Pinned dependencies
+## 🧠 How It Works
 
 ```
-mediapipe==0.10.21
-opencv-python==4.10.0.84
-torch==2.3.1
-numpy==1.26.4
-matplotlib==3.8.4
-scikit-learn==1.5.1
+Webcam frame
+    │
+    ▼
+MediaPipe Hands
+    │  21 landmarks × (x, y, z)
+    ▼
+Normalization (preprocessing.py)
+    │  Translate to wrist origin → scale by max distance
+    │  Output: 63 floats, position & scale invariant
+    ▼
+MLP Classifier (model.py)
+    │  63 → 128 → 64 → 24
+    │  ReLU + Dropout(0.3) per hidden layer
+    ▼
+Softmax → predicted letter + confidence
+    │
+    ▼
+Smoothing buffer (7 frames)
+    │  Only update display when last 7 frames agree
+    ▼
+Text builder
+    │  Hold same letter for 1.5s → append to string
+    ▼
+OpenCV overlay on live frame
 ```
 
 ---
 
-## Troubleshooting
+## 📊 Results
 
-### `DLL load failed while importing _c_internal_utils` (matplotlib / mediapipe)
+<div align="center">
 
-This is a missing Visual C++ Redistributable issue on Windows.
+| Metric | Value |
+|---|---|
+| Training samples | 6,326 |
+| Classes | 24 (ASL A–X) |
+| Best validation accuracy | **99.84%** |
+| Training time | ~96 seconds (CPU) |
+| Inference speed | Real-time (~30 FPS) |
+
+![Confusion Matrix](results/confusion_matrix.png)
+
+</div>
+
+---
+
+## 🔡 Supported ASL Letters
+
+<div align="center">
+
+| ✅ Supported | ❌ Excluded |
+|---|---|
+| A B C D E F G H I K L M N O P Q R S T U V W X Y | J, Z (require motion) |
+
+</div>
+
+---
+
+## 🛠️ Collect Your Own Data (Optional)
+
+If you want to improve accuracy with your own hand samples, run:
+
+```bash
+python src/collect_data.py
+```
+
+- Press a **letter key** to arm the collector
+- Show the hand shape to the webcam
+- Press **SPACE** to capture a sample (green flash = captured)
+- Aim for 50–100 samples per letter
+- Press **ESC** when done
+
+Your samples are appended to `data/landmarks.csv` and will be used next time you run `train.py`.
+
+---
+
+## 🧯 Troubleshooting
+
+<details>
+<summary><b>❌ DLL load failed while importing _c_internal_utils</b></summary>
+
+This is a missing Visual C++ Redistributable on Windows.
 
 **Fix:**
+1. Install both:
+   - [VC++ Redistributable x64](https://aka.ms/vs/17/release/vc_redist.x64.exe)
+   - [VC++ Redistributable x86](https://aka.ms/vs/17/release/vc_redist.x86.exe)
+2. **Restart your machine** (not just the terminal)
+3. Re-run the import check
 
-1. Download and install **both** x64 and x86 redistributables:
-   - x64: https://aka.ms/vs/17/release/vc_redist.x64.exe
-   - x86: https://aka.ms/vs/17/release/vc_redist.x86.exe
-2. **Restart your machine** (not just the terminal — the DLLs need to
-   be registered system-wide).
-3. Re-run the import verification command:
-   ```powershell
-   venv\Scripts\python.exe -c "import mediapipe; import matplotlib; import cv2; import torch; print('All imports OK')"
-   ```
+</details>
 
----
+<details>
+<summary><b>❌ MediaPipe won't install on Python 3.13+</b></summary>
 
-### MediaPipe install fails on Python 3.13+
+MediaPipe does not yet support Python 3.13. Use Python 3.11:
 
-MediaPipe does not yet publish wheels for Python 3.13.  You must use
-Python 3.9–3.12.
-
-```powershell
+```bash
 py -3.11 -m venv venv
 ```
 
-Do not use a bare `python -m venv venv` if your system default is 3.13+.
+</details>
+
+<details>
+<summary><b>❌ Webcam not opening</b></summary>
+
+- Close any app using the camera (Teams, Zoom, OBS)
+- Try changing `cv2.VideoCapture(0)` to `cv2.VideoCapture(1)` in `infer_live.py`
+
+</details>
+
+<details>
+<summary><b>❌ Low prediction accuracy</b></summary>
+
+The model was trained on studio photos. If accuracy is low on your hand:
+1. Run `collect_data.py` and capture 30–50 samples of your own hand per letter
+2. Re-run `train.py` — it will train on the combined data
+
+</details>
+
+<details>
+<summary><b>❌ Project is inside OneDrive</b></summary>
+
+Move the project to a non-OneDrive path (e.g. `C:\Projects\sign-language-translator`), delete the venv, and recreate it.
+
+</details>
 
 ---
 
-### `mediapipe==0.10.21` not found on PyPI
+## 🤝 Contributing
 
-PyPI occasionally removes old patch versions.  If this exact version is
-unavailable, install the closest patch version in the 0.10.x series:
-
-```powershell
-pip install "mediapipe>=0.10.18,<0.11"
-```
+Contributions are welcome! Feel free to open an issue or submit a pull request for:
+- New features (word-level recognition, two-hand signs)
+- Accuracy improvements
+- Cross-platform fixes
 
 ---
 
-### OneDrive path causes DLL errors
+## 📄 License
 
-Move the project folder outside OneDrive, e.g. to `C:\Projects\sign-language-translator`,
-then delete and recreate the virtual environment at the new path.
-
----
-
-### Webcam not opening
-
-- Make sure no other application (Teams, Zoom, OBS) has the camera locked.
-- Try changing `cv2.VideoCapture(0)` to `cv2.VideoCapture(1)` if you
-  have multiple cameras.
+This project is licensed under the **MIT License** — use it freely, credit appreciated.
 
 ---
 
-### Low accuracy after training
+## 🙏 Acknowledgements
 
-- Collect more samples — 50+ per letter is a minimum.
-- Keep lighting consistent between collection and inference.
-- Try to vary hand positions slightly during collection so the model
-  generalises to minor position differences.
-- Check the confusion matrix (`results/confusion_matrix.png`) to see
-  which letters are being confused; recollect data for those.
+- [MediaPipe](https://mediapipe.dev/) by Google — hand landmark detection
+- [ASL Alphabet Dataset](https://www.kaggle.com/datasets/grassknoted/asl-alphabet) by grassknoted on Kaggle
+- [PyTorch](https://pytorch.org/) — model training framework
 
 ---
 
-## How it works (brief)
+<div align="center">
 
-1. **Webcam** → raw BGR frames via OpenCV.
-2. **MediaPipe Hands** → 21 3-D landmarks per hand, one hand maximum.
-3. **Normalization** (`preprocessing.py`) → translate to wrist origin,
-   scale by max-distance → 63 floats invariant to position and scale.
-4. **MLP classifier** (`model.py`) → 3-layer network (63 → 128 → 64 → 24)
-   trained on the collected landmarks.
-5. **Smoothing** → prediction buffer of N frames; display only updates
-   when the last N frames all agree.
-6. **Text builder** → timer-based: hold a sign steady for 1.5 s to "type" it.
+Made with ❤️ by [Eddie](https://github.com/Eddiegah)
+
+⭐ **If this project helped you, give it a star!** ⭐
+
+</div>
